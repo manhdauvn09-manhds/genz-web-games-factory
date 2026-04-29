@@ -26,15 +26,25 @@ games/Aetheria/
 ```
 
 ## Step Status
-| Step | Title                                          | Status      | % |
-|------|------------------------------------------------|-------------|---|
-| 1    | Game scenario + guideline (md+pdf)             | IN PROGRESS | 0 |
-| 2    | Architecture, tech stack, DB design, flows     | PENDING     | 0 |
-| 3    | DB schema + scripts                            | PENDING     | 0 |
-| 4    | Coding (sub-schedule + phased)                 | PENDING     | 0 |
-| 5    | Code review (maintainability/security/logic)   | PENDING     | 0 |
-| 6    | Unit + Integration tests (C0=100%, C1>90%)     | PENDING     | 0 |
-| 7    | Quality gate report (security + SEO)           | PENDING     | 0 |
+| Step | Title                                          | Status      | %   |
+|------|------------------------------------------------|-------------|-----|
+| 1    | Game scenario + guideline (md+pdf)             | DONE        | 100 |
+| 2    | Architecture, tech stack, DB design, flows     | DONE        | 100 |
+| 3    | DB schema + scripts                            | NEXT        | 0   |
+| 4    | Coding (sub-schedule + phased)                 | PENDING     | 0   |
+| 5    | Code review (maintainability/security/logic)   | PENDING     | 0   |
+| 6    | Unit + Integration tests (C0=100%, C1>90%)     | PENDING     | 0   |
+| 7    | Quality gate report (security + SEO)           | PENDING     | 0   |
+
+## Tomorrow's First Actions (must read on resume)
+1. Pivot repo: USER WANTS Aetheria to live in **`https://github.com/manhdauvn09-manhds/Aetheria.git`**.
+   - The session that paused (29 Apr 2026) had MCP scoped only to `genz-web-games-factory`,
+     so commits sit at branch `claude/optimistic-fermat-Widt8` of that repo.
+   - On resume, ensure GitHub MCP is configured with access to `manhdauvn09-manhds/Aetheria`.
+   - Then either (a) `git remote set-url origin git@github.com:manhdauvn09-manhds/Aetheria.git`
+     and push the entire `games/Aetheria/` tree as a fresh repo root, or (b) cherry-pick the commits.
+2. Execute Step 3 (DB scripts) using `docs/02_DATABASE_DESIGN.md` as spec.
+3. Then Step 4.1: write the coding sub-schedule (split into small chunks).
 
 ## Key Decisions
 - Use TypeScript end-to-end (Next.js 15 + Node + tRPC) — to be confirmed in Step 2.
