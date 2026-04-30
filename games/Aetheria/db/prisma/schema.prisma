@@ -1,0 +1,534 @@
+// AETHERIA — Prisma 5 schema
+// Canonical source of truth for the Postgres database `aetheria`.
+// Mirrors `docs/02_DATABASE_DESIGN.md`. SQL DDL in `../sql/` is generated/aligned by hand.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions", "fullTextSearchPostgres"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [citext, pgcrypto, pg_trgm]
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2.1 Identity & Profile
+// ─────────────────────────────────────────────────────────────────────────────
+model User {
+  id              BigInt    @id @default(autoincrement())
+  email           String    @unique @db.Citext
+  passwordHash    String?   @map("password_hash")
+  oauthProvider   String?   @map("oauth_provider")
+  oauthSubject    String?   @map("oauth_subject")
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  status          String    @default("active") // active | banned | suspended
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  lastLoginAt     DateTime? @map("last_login_at") @db.Timestamptz(6)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  profile             Profile?
+  userCharacters      UserCharacter[]
+  userSkills          UserSkill[]
+  inventory           InventoryItem[]
+  runs                Run[]
+  saveStates          SaveState[]
+  userQuests          UserQuest[]
+  guildMemberships    GuildMember[]
+  guildLed            Guild[]              @relation("GuildLeader")
+  pvpMatchPlayers     PvpMatchPlayer[]
+  friendsInitiated    Friendship[]         @relation("Friend_Initiator")
+  friendsReceived     Friendship[]         @relation("Friend_Recipient")
+  chatMessages        ChatMessage[]
+  battlePassProgress  BattlePassProgress[]
+  mmrEntries          Mmr[]
+  transactions        Transaction[]
+  auditLog            AuditLog[]
+
+  @@unique([oauthProvider, oauthSubject])
+  @@index([status])
+  @@map("users")
+}
+
+model Profile {
+  userId        BigInt   @id @map("user_id")
+  displayName   String   @unique @map("display_name") @db.Citext
+  avatarUrl     String?  @map("avatar_url")
+  country       String?  @db.Char(2) // ISO-3166-1 alpha-2
+  language      String?  @db.VarChar(16) // BCP47
+  accountLevel  Int      @default(1) @map("account_level")
+  accountXp     Int      @default(0) @map("account_xp")
+  preferences   Json     @default("{}") @db.JsonB
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2.2 Characters & Skills
+// ─────────────────────────────────────────────────────────────────────────────
+model Character {
+  id                 BigInt @id @default(autoincrement())
+  codename           String @unique @db.VarChar(32)
+  name               String @db.VarChar(64)
+  class              String @db.VarChar(32) // vanguard | mystic | ranger | rogue | bulwark | seer | berserker | tinker
+  role               String @db.VarChar(32) // tank | dps | support | hybrid
+  baseStats          Json   @map("base_stats") @db.JsonB
+  artUrl             String? @map("art_url")
+  lore               String? @db.Text
+  unlockRequirement  Json?  @map("unlock_requirement") @db.JsonB
+  version            Int    @default(1)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  skills          Skill[]
+  characterSkills CharacterSkill[]
+  userCharacters  UserCharacter[]
+
+  @@map("characters")
+}
+
+model Skill {
+  id          BigInt @id @default(autoincrement())
+  characterId BigInt @map("character_id")
+  name        String @db.VarChar(64)
+  type        String @db.VarChar(16) // active | passive
+  apCost      Int    @default(0) @map("ap_cost")
+  cooldown    Int    @default(0) // turns
+  effect      Json   @db.JsonB
+  iconUrl     String? @map("icon_url")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  character       Character        @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  characterSkills CharacterSkill[]
+  userSkills      UserSkill[]
+
+  @@index([characterId])
+  @@map("skills")
+}
+
+model CharacterSkill {
+  characterId BigInt @map("character_id")
+  skillId     BigInt @map("skill_id")
+  slot        Int // 1..6
+
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  skill     Skill     @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([characterId, slot])
+  @@unique([characterId, skillId])
+  @@map("character_skills")
+}
+
+model UserCharacter {
+  id                  BigInt   @id @default(autoincrement())
+  userId              BigInt   @map("user_id")
+  characterId         BigInt   @map("character_id")
+  ascension           Int      @default(0)
+  xp                  Int      @default(0)
+  equippedSkinId      BigInt?  @map("equipped_skin_id")
+  unlockedAt          DateTime @default(now()) @map("unlocked_at") @db.Timestamptz(6)
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  character Character @relation(fields: [characterId], references: [id])
+  equippedItems InventoryItem[] @relation("InventoryEquipTo")
+
+  @@unique([userId, characterId])
+  @@index([userId])
+  @@map("user_characters")
+}
+
+model UserSkill {
+  userId     BigInt   @map("user_id")
+  skillId    BigInt   @map("skill_id")
+  level      Int      @default(1) // 1..10
+  unlockedAt DateTime @default(now()) @map("unlocked_at") @db.Timestamptz(6)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id])
+
+  @@id([userId, skillId])
+  @@map("user_skills")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2.3 World Content
+// ─────────────────────────────────────────────────────────────────────────────
+model Realm {
+  id          BigInt  @id @default(autoincrement())
+  name        String  @unique @db.VarChar(64)
+  theme       String  @db.VarChar(64)
+  colorHex    String  @map("color_hex") @db.VarChar(9)
+  orderIndex  Int     @map("order_index")
+  description String? @db.Text
+
+  levels Level[]
+
+  @@map("realms")
+}
+
+model Level {
+  id                BigInt @id @default(autoincrement())
+  realmId           BigInt @map("realm_id")
+  levelNumber       Int    @unique @map("level_number") // 1..100
+  name              String @db.VarChar(96)
+  type              String @db.VarChar(16) // story | combat | puzzle | treasure | boss | hidden | rift
+  map               Json   @db.JsonB
+  encounter         Json   @db.JsonB
+  rewards           Json   @db.JsonB
+  difficulty        Int    @default(1)
+  minAccountLevel   Int    @default(1) @map("min_account_level")
+  discoverySecrets  Json?  @map("discovery_secrets") @db.JsonB
+  version           Int    @default(1)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  realm Realm @relation(fields: [realmId], references: [id])
+  runs  Run[]
+
+  @@index([realmId])
+  @@index([type])
+  @@map("levels")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2.4 Items & Inventory
+// ─────────────────────────────────────────────────────────────────────────────
+model Item {
+  id        BigInt  @id @default(autoincrement())
+  codename  String  @unique @db.VarChar(48)
+  name      String  @db.VarChar(96)
+  tier      String  @db.VarChar(16) // common | rare | epic | mythic | aetherforged
+  type      String  @db.VarChar(16) // weapon | armor | relic | consumable | material | currency | skin
+  effect    Json    @db.JsonB
+  iconUrl   String? @map("icon_url")
+  maxStack  Int     @default(1) @map("max_stack")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  inventory  InventoryItem[]
+  shopItems  ShopItem[]
+
+  @@index([type])
+  @@index([tier])
+  @@map("items")
+}
+
+model InventoryItem {
+  id                          BigInt @id @default(autoincrement())
+  userId                      BigInt @map("user_id")
+  itemId                      BigInt @map("item_id")
+  quantity                    Int    @default(1)
+  equippedToUserCharacterId   BigInt? @map("equipped_to_user_character_id")
+  acquiredAt                  DateTime @default(now()) @map("acquired_at") @db.Timestamptz(6)
+
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item           Item           @relation(fields: [itemId], references: [id])
+  equippedTo     UserCharacter? @relation("InventoryEquipTo", fields: [equippedToUserCharacterId], references: [id])
+
+  @@unique([userId, itemId, equippedToUserCharacterId], name: "uniq_user_item_slot")
+  @@index([userId])
+  @@map("inventory")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2.5 Runs / Save States
+// ─────────────────────────────────────────────────────────────────────────────
+model Run {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt   @map("user_id")
+  levelId   BigInt   @map("level_id")
+  status    String   @default("in_progress") // in_progress | completed | failed | abandoned
+  startedAt DateTime @default(now()) @map("started_at") @db.Timestamptz(6)
+  endedAt   DateTime? @map("ended_at") @db.Timestamptz(6)
+  score     Int      @default(0)
+  stars     Int      @default(0) // 0..3
+  actionLog Json     @default("[]") @map("action_log") @db.JsonB
+  snapshot  Json     @default("{}") @db.JsonB
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  level Level @relation(fields: [levelId], references: [id])
+
+  @@index([userId, status])
+  @@index([levelId])
+  @@map("runs")
+}
+
+model SaveState {
+  id            BigInt   @id @default(autoincrement())
+  userId        BigInt   @map("user_id")
+  slot          Int // 0..3 (slot 0 = autosave)
+  payload       Json     @db.JsonB
+  schemaVersion Int      @default(1) @map("schema_version")
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, slot])
+  @@map("save_states")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2.6 Quests / Battle Pass
+// ─────────────────────────────────────────────────────────────────────────────
+model Quest {
+  id           BigInt   @id @default(autoincrement())
+  codename     String   @unique @db.VarChar(64)
+  type         String   @db.VarChar(16) // daily | weekly | seasonal | story
+  title        String   @db.VarChar(128)
+  description  String?  @db.Text
+  requirements Json     @db.JsonB
+  rewards      Json     @db.JsonB
+  activeFrom   DateTime? @map("active_from") @db.Timestamptz(6)
+  activeTo     DateTime? @map("active_to") @db.Timestamptz(6)
+
+  userQuests UserQuest[]
+
+  @@index([type])
+  @@map("quests")
+}
+
+model UserQuest {
+  userId     BigInt   @map("user_id")
+  questId    BigInt   @map("quest_id")
+  progress   Json     @default("{}") @db.JsonB
+  status     String   @default("active") // active | completed | claimed
+  startedAt  DateTime @default(now()) @map("started_at") @db.Timestamptz(6)
+  claimedAt  DateTime? @map("claimed_at") @db.Timestamptz(6)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quest Quest @relation(fields: [questId], references: [id])
+
+  @@id([userId, questId])
+  @@index([userId, status])
+  @@map("user_quests")
+}
+
+model BattlePassSeason {
+  id        BigInt   @id @default(autoincrement())
+  name      String   @db.VarChar(96)
+  startsAt  DateTime @map("starts_at") @db.Timestamptz(6)
+  endsAt    DateTime @map("ends_at") @db.Timestamptz(6)
+  tracks    Json     @db.JsonB // { free:[...], premium:[...] } per tier
+
+  progress BattlePassProgress[]
+
+  @@map("battle_pass_seasons")
+}
+
+model BattlePassProgress {
+  userId   BigInt  @map("user_id")
+  seasonId BigInt  @map("season_id")
+  tier     Int     @default(0)
+  premium  Boolean @default(false)
+  xp       Int     @default(0)
+
+  user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  season BattlePassSeason @relation(fields: [seasonId], references: [id])
+
+  @@id([userId, seasonId])
+  @@map("battle_pass_progress")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2.7 Social
+// ─────────────────────────────────────────────────────────────────────────────
+model Guild {
+  id           BigInt @id @default(autoincrement())
+  name         String @unique @db.VarChar(64)
+  tag          String @unique @db.VarChar(4)
+  description  String? @db.Text
+  leaderUserId BigInt @map("leader_user_id")
+  level        Int    @default(1)
+  xp           Int    @default(0)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  leader  User           @relation("GuildLeader", fields: [leaderUserId], references: [id])
+  members GuildMember[]
+
+  @@map("guilds")
+}
+
+model GuildMember {
+  guildId      BigInt   @map("guild_id")
+  userId       BigInt   @map("user_id")
+  role         String   @default("member") // leader | officer | member
+  joinedAt     DateTime @default(now()) @map("joined_at") @db.Timestamptz(6)
+  contribution Int      @default(0)
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([guildId, userId])
+  @@index([userId])
+  @@map("guild_members")
+}
+
+model Friendship {
+  // user_id < friend_id is enforced at app/trigger level for canonicalization
+  userId    BigInt   @map("user_id")
+  friendId  BigInt   @map("friend_id")
+  status    String   @default("pending") // pending | accepted | blocked
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  initiator User @relation("Friend_Initiator", fields: [userId], references: [id], onDelete: Cascade)
+  recipient User @relation("Friend_Recipient", fields: [friendId], references: [id], onDelete: Cascade)
+
+  @@id([userId, friendId])
+  @@index([friendId])
+  @@map("friendships")
+}
+
+model ChatMessage {
+  id          BigInt   @id @default(autoincrement())
+  channelType String   @map("channel_type") // global | guild | party | whisper
+  channelId   BigInt?  @map("channel_id") // nullable for global
+  senderId    BigInt   @map("sender_id")
+  content     String   @db.Text
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  flagged     Boolean  @default(false)
+
+  sender User @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  // BRIN index on created_at + monthly partition declared in raw SQL.
+  @@index([channelType, channelId, createdAt(sort: Desc)])
+  @@map("chat_messages")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2.8 PvP & Ranking
+// ─────────────────────────────────────────────────────────────────────────────
+model PvpMatch {
+  id           BigInt   @id @default(autoincrement())
+  mode         String   @db.VarChar(8) // 1v1 | 3v3 | raid
+  status       String   @default("matchmaking") // matchmaking | running | finished | aborted
+  startedAt    DateTime? @map("started_at") @db.Timestamptz(6)
+  endedAt      DateTime? @map("ended_at") @db.Timestamptz(6)
+  winnerUserId BigInt? @map("winner_user_id")
+  region       String   @default("ap-southeast")
+  serverSeed   Bytes    @map("server_seed")
+
+  players PvpMatchPlayer[]
+
+  @@index([status])
+  @@index([mode, startedAt])
+  @@map("pvp_matches")
+}
+
+model PvpMatchPlayer {
+  id        BigInt @id @default(autoincrement())
+  matchId   BigInt @map("match_id")
+  userId    BigInt @map("user_id")
+  lineup    Json   @db.JsonB // { chars:[id,id,id], items:[...] }
+  score     Int    @default(0)
+  mmrBefore Int    @default(0) @map("mmr_before")
+  mmrAfter  Int    @default(0) @map("mmr_after")
+  result    String? // win | loss | draw
+
+  match PvpMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, userId])
+  @@index([userId])
+  @@map("pvp_match_players")
+}
+
+model Mmr {
+  userId      BigInt @map("user_id")
+  mode        String @db.VarChar(8) // 1v1 | 3v3 | raid
+  mmr         Int    @default(1000)
+  peakMmr     Int    @default(1000) @map("peak_mmr")
+  seasonGames Int    @default(0) @map("season_games")
+  seasonWins  Int    @default(0) @map("season_wins")
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, mode])
+  @@index([mode, mmr(sort: Desc)])
+  @@map("mmr")
+}
+
+model Leaderboard {
+  // nightly snapshot mirror of Redis ZSET `lb:{mode}:{seasonId}`
+  id         BigInt   @id @default(autoincrement())
+  mode       String   @db.VarChar(8)
+  seasonId   BigInt   @map("season_id")
+  userId     BigInt   @map("user_id")
+  rank       Int
+  score      Int
+  capturedAt DateTime @default(now()) @map("captured_at") @db.Timestamptz(6)
+
+  @@unique([mode, seasonId, userId])
+  @@index([mode, seasonId, rank])
+  @@map("leaderboards")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2.9 Marketplace
+// ─────────────────────────────────────────────────────────────────────────────
+model ShopItem {
+  id            BigInt   @id @default(autoincrement())
+  itemId        BigInt   @map("item_id")
+  currencyType  String   @map("currency_type") @db.VarChar(8) // gold | aether
+  price         Int
+  availableFrom DateTime? @map("available_from") @db.Timestamptz(6)
+  availableTo   DateTime? @map("available_to") @db.Timestamptz(6)
+  stock         Int?
+
+  item         Item          @relation(fields: [itemId], references: [id])
+  transactions Transaction[]
+
+  @@index([currencyType])
+  @@map("shop_items")
+}
+
+model Transaction {
+  id           BigInt   @id @default(autoincrement())
+  userId       BigInt   @map("user_id")
+  shopItemId   BigInt   @map("shop_item_id")
+  currencyType String   @map("currency_type") @db.VarChar(8)
+  amount       Int
+  status       String   @default("pending") // pending | completed | refunded | failed
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shopItem ShopItem @relation(fields: [shopItemId], references: [id])
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("transactions")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2.10 System
+// ─────────────────────────────────────────────────────────────────────────────
+model AuditLog {
+  id          BigInt   @id @default(autoincrement())
+  actorUserId BigInt? @map("actor_user_id")
+  action      String   @db.VarChar(64)
+  targetType  String?  @map("target_type") @db.VarChar(48)
+  targetId    String?  @map("target_id") @db.VarChar(64)
+  payload     Json     @default("{}") @db.JsonB
+  ip          String?  @db.Inet
+  userAgent   String?  @map("user_agent") @db.Text
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+  @@map("audit_log")
+}
+
+model FeatureFlag {
+  key       String   @id @db.VarChar(96)
+  value     Json     @db.JsonB
+  updatedBy BigInt?  @map("updated_by")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("feature_flags")
+}

@@ -19,3 +19,4 @@ Verified by: <test id / reviewer>
 ---
 
 *(no bugs yet — file initialized 2026-04-29 during Step 1)*
+*(Step 3 bootstrap on 2026-04-30: SQL ran clean against PG 16.13 — no defects logged.)*

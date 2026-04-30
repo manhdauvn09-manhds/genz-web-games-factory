@@ -9,8 +9,8 @@
 |---|--------------------------------------------|--------|----|--------------------------------------------------|
 | 1 | Game scenario + guideline (md+pdf)         | ✅     | 100| name=Aetheria, guideline + lore done             |
 | 2 | Architecture / Tech-stack / DB design      | ✅     | 100| 5 docs (arch, stack, db, fn, flows) + 5 PDFs     |
-| 3 | Database schema + scripts                  | 🟨     | 0  | NEXT (tomorrow): write Prisma schema + SQL init  |
-| 4 | Coding (sub-schedule below)                | ⬜     | 0  |                                                  |
+| 3 | Database schema + scripts                  | ✅     | 100| Prisma + SQL DDL/seed; verified on PG 16.13      |
+| 4 | Coding (sub-schedule below)                | 🟨     | 0  | NEXT: write Step 4.1 sub-schedule then implement |
 | 5 | Code review                                | ⬜     | 0  |                                                  |
 | 6 | Unit + Integration tests                   | ⬜     | 0  |                                                  |
 | 7 | Quality gate                               | ⬜     | 0  |                                                  |
@@ -32,8 +32,18 @@
 | 2.4 | Function / module list            | ✅     | `docs/02_FUNCTION_LIST.md/.pdf`       |
 | 2.5 | Flows: auth/save/combat/levelup/MMR/quest/raid/shop/anti-cheat/state-machine | ✅ | `docs/02_FLOWS.md/.pdf` |
 
+## Step 3 — sub tasks
+| #   | Task                                                  | Status | Output                                |
+|-----|-------------------------------------------------------|--------|---------------------------------------|
+| 3.1 | Author `prisma/schema.prisma`                         | ✅     | `db/prisma/schema.prisma`             |
+| 3.2 | DDL split (init/extensions/schema/indexes/parts/triggers) | ✅ | `db/sql/00_*..05_*.sql`               |
+| 3.3 | Seed: realms, characters, skills, items, levels, quests, BP | ✅ | `db/sql/10_*..16_*.sql`               |
+| 3.4 | Runner script + Prisma seed + README                  | ✅     | `db/run_all.sh`, `db/seed/seed.ts`, `db/README.md` |
+| 3.5 | Local PG bootstrap & verification                     | ✅     | 7 realms / 100 levels / 48 skills / partitions ok |
+| 3.6 | Step-3 hand-off doc + PDF                             | ✅     | `docs/03_DB_SCHEMA.md` + `.pdf`       |
+
 ## Step 4 — sub-schedule (to be expanded in Step 4.1)
-*Will be filled when we reach Step 4.*
+*Will be filled at the start of Step 4.*
 
 ## Bug counters (rolling)
 - Review:     0
