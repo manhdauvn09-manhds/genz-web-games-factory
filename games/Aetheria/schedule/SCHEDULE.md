@@ -42,8 +42,18 @@
 | 3.5 | Local PG bootstrap & verification                     | ✅     | 7 realms / 100 levels / 48 skills / partitions ok |
 | 3.6 | Step-3 hand-off doc + PDF                             | ✅     | `docs/03_DB_SCHEMA.md` + `.pdf`       |
 
-## Step 4 — sub-schedule (to be expanded in Step 4.1)
-*Will be filled at the start of Step 4.*
+## Step 4 — sub-schedule (Step 4.1 ✅ done)
+Authored in [`docs/04_CODING_SCHEDULE.md`](../docs/04_CODING_SCHEDULE.md).
+Detail-design log lives in [`docs/04_DETAIL_DESIGN.md`](../docs/04_DETAIL_DESIGN.md) (append-only).
+
+| # | Chunk                                              | Status | Doc / commit                  |
+|---|----------------------------------------------------|--------|-------------------------------|
+| 4.1 | Coding sub-schedule (this file's plan)           | ✅     | `docs/04_CODING_SCHEDULE.md`  |
+| 4.A1 | Monorepo skeleton (pnpm + turbo)                | ⬜     |                               |
+| 4.A2 | Tooling: ESLint, Prettier, vitest, playwright   | ⬜     |                               |
+| 4.A3 | Next.js 15 app shell + design tokens            | ⬜     |                               |
+| 4.A4 | Backend skeleton (tRPC + Fastify + Prisma)      | ⬜     |                               |
+| 4.B1..4.K3 | (see 04_CODING_SCHEDULE.md for the full 27 chunks) | ⬜ |                          |
 
 ## Bug counters (rolling)
 - Review:     0

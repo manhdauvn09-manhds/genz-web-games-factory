@@ -32,7 +32,9 @@ games/Aetheria/
 | 1    | Game scenario + guideline (md+pdf)             | DONE        | 100 |
 | 2    | Architecture, tech stack, DB design, flows     | DONE        | 100 |
 | 3    | DB schema + scripts                            | DONE        | 100 |
-| 4    | Coding (sub-schedule + phased)                 | NEXT        | 0   |
+| 4    | Coding (sub-schedule + phased)                 | IN PROGRESS | 4   |
+|      | └─ 4.1 sub-schedule authored                   | DONE        | 100 |
+|      | └─ 4.A1..K3 (27 chunks)                        | NEXT        | 0   |
 | 5    | Code review (maintainability/security/logic)   | PENDING     | 0   |
 | 6    | Unit + Integration tests (C0=100%, C1>90%)     | PENDING     | 0   |
 | 7    | Quality gate report (security + SEO)           | PENDING     | 0   |
